@@ -11,8 +11,20 @@ import {
   unsubscribeFromPush,
 } from '../lib/pushClient';
 
+const Q_TYPE_LABELS = {
+  bool: 'نعم / لأ',
+  number: 'رقم بهدف يومي',
+  rating: 'تقييم من 1 إلى 5',
+  inverse: 'مقياس عكسي (الأقل أفضل)',
+  bonus: 'بونص إضافي (لا يخصم)',
+};
+
 export default function SettingsView({
   state,
+  theme,
+  onToggleTheme,
+  onAddQuestion,
+  onDeleteQuestion,
   onUpdateWeights,
   onDeleteDay,
   onImportState,
@@ -23,8 +35,16 @@ export default function SettingsView({
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [pinDraft, setPinDraft] = useState('');
   const [hasPin, setHasPin] = useState(false);
-
   const [pushState, setPushState] = useState({ supported: true, subscribed: false, busy: false });
+
+  // حقول إضافة سؤال جديد
+  const [qLabel, setQLabel] = useState('');
+  const [qSector, setQSector] = useState('tech');
+  const [qType, setQType] = useState('bool');
+  const [qTarget, setQTarget] = useState(1);
+  const [qGoodMax, setQGoodMax] = useState(1);
+  const [qBadMax, setQBadMax] = useState(4);
+  const [qUnit, setQUnit] = useState('');
 
   useEffect(() => {
     setDraftWeights({ ...state.weights });
@@ -36,6 +56,28 @@ export default function SettingsView({
   }, []);
 
   const totalWeight = Object.values(draftWeights).reduce((acc, v) => acc + Number(v || 0), 0);
+
+  const handleAddCustomQuestion = (e) => {
+    e.preventDefault();
+    if (!qLabel.trim()) return;
+    const newQ = {
+      id: `cq_${Date.now()}`,
+      sectorId: qSector,
+      type: qType,
+      label: qLabel.trim(),
+      target: Number(qTarget) > 0 ? Number(qTarget) : 1,
+      goodMax: Number(qGoodMax) >= 0 ? Number(qGoodMax) : 1,
+      badMax: Math.max((Number(qGoodMax) || 0) + 1, Number(qBadMax) || 4),
+      max: qType === 'number' ? Math.max(100, Number(qTarget) * 5) : 24,
+      step: qType === 'number' || qType === 'inverse' ? 0.5 : 1,
+      unit: qUnit.trim(),
+      isCustom: true,
+    };
+    onAddQuestion(newQ);
+    setQLabel('');
+    setQUnit('');
+    setStatusMsg({ type: 'ok', text: 'تمت إضافة السؤال بنجاح وسيظهر فوراً في التقييم اليومي.' });
+  };
 
   const handleEnablePush = async () => {
     setPushState((p) => ({ ...p, busy: true }));
@@ -74,7 +116,7 @@ export default function SettingsView({
       return;
     }
     onUpdateWeights(draftWeights);
-    setStatusMsg({ type: 'ok', text: 'تم تحديث أوزان القطاعات الـ 10 وإعادة حساب التاريخ.' });
+    setStatusMsg({ type: 'ok', text: 'تم تحديث أوزان القطاعات الـ 10 وإعادة حساب المؤشر.' });
   };
 
   const handleSavePin = (e) => {
@@ -117,6 +159,7 @@ export default function SettingsView({
     }
   };
 
+  const customQuestions = state.customQuestions || [];
   const dailyList = Object.entries(state.dailyLogs || {}).sort(([a], [b]) => b.localeCompare(a));
 
   return (
@@ -127,7 +170,149 @@ export default function SettingsView({
         </div>
       )}
 
-      {/* بطاقة الإشعارات المجدولة والأذكار */}
+      {/* المظهر (الوضع الصباحي / الداكن) */}
+      <div className="card">
+        <div className="card-head" style={{ marginBottom: 0 }}>
+          <div>
+            <h2>مظهر الموقع</h2>
+            <span className="xs muted">بدّل بين الوضع الليلي والوضع الصباحي المضيء</span>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={onToggleTheme}>
+            {theme === 'dark' ? '☀️ تفعيل الوضع الصباحي' : '🌙 تفعيل الوضع الليلي'}
+          </button>
+        </div>
+      </div>
+
+      {/* إضافة أسئلة مخصصة للتقييم اليومي */}
+      <div className="card stack-md">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <div>
+            <h2>إضافة أسئلة جديدة للتقييم اليومي</h2>
+            <span className="xs muted">أي سؤال تضيفه هنا يظهر تلقائياً في صفحة التقييم ويؤثر في المؤشر</span>
+          </div>
+          <span className="badge up mono">{customQuestions.length} مخصص</span>
+        </div>
+
+        <form className="stack-sm" onSubmit={handleAddCustomQuestion}>
+          <input
+            type="text"
+            required
+            value={qLabel}
+            onChange={(e) => setQLabel(e.target.value)}
+            placeholder="نص السؤال (مثلاً: ذاكرت إنجليزي النهارده؟ أو كام صفحة كتاب قرأت؟)"
+            className="input"
+          />
+
+          <div className="two-col">
+            <select
+              value={qSector}
+              onChange={(e) => setQSector(e.target.value)}
+              className="input"
+            >
+              {SECTORS.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+
+            <select
+              value={qType}
+              onChange={(e) => setQType(e.target.value)}
+              className="input"
+            >
+              {Object.entries(Q_TYPE_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          {qType === 'number' && (
+            <div className="two-col">
+              <div className="field">
+                <label className="xs muted">الهدف اليومي (للحصول على 100%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  value={qTarget}
+                  onChange={(e) => setQTarget(e.target.value)}
+                  className="input mono"
+                />
+              </div>
+              <div className="field">
+                <label className="xs muted">الوحدة (اختياري: صفحة / ساعة / دقيقة)</label>
+                <input
+                  type="text"
+                  value={qUnit}
+                  onChange={(e) => setQUnit(e.target.value)}
+                  placeholder="مثلاً: صفحة"
+                  className="input"
+                />
+              </div>
+            </div>
+          )}
+
+          {qType === 'inverse' && (
+            <div className="two-col">
+              <div className="field">
+                <label className="xs muted">الحد المثالي أو أقل (100%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={qGoodMax}
+                  onChange={(e) => setQGoodMax(e.target.value)}
+                  className="input mono"
+                />
+              </div>
+              <div className="field">
+                <label className="xs muted">الحد الأقصى السيئ (0%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  value={qBadMax}
+                  onChange={(e) => setQBadMax(e.target.value)}
+                  className="input mono"
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <button type="submit" className="btn btn-primary">
+              + إضافة السؤال للتقييم اليومي
+            </button>
+          </div>
+        </form>
+
+        {customQuestions.length > 0 && (
+          <div className="stack-sm" style={{ marginTop: 6 }}>
+            <span className="xs muted">أسئلتك المخصصة الحالية:</span>
+            {customQuestions.map((q) => {
+              const sec = SECTORS.find((s) => s.id === q.sectorId);
+              return (
+                <div key={q.id} className="task-item">
+                  <div className="stack-sm" style={{ gap: 2 }}>
+                    <strong className="xs">{q.label}</strong>
+                    <span className="xs muted">
+                      {sec?.name} • {Q_TYPE_LABELS[q.type]}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-link red"
+                    onClick={() => onDeleteQuestion(q.id)}
+                  >
+                    حذف
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* بطاقة الإشعارات المجدولة */}
       <div className="card stack-md">
         <div className="card-head" style={{ marginBottom: 4 }}>
           <h2>الإشعارات اليومية والأذكار (Web Push)</h2>
@@ -135,9 +320,6 @@ export default function SettingsView({
             {pushState.subscribed ? 'مفعّلة ✓' : 'غير مفعّلة'}
           </span>
         </div>
-        <p className="xs muted">
-          استقبل أذكار الصباح والمساء، نصائح عملية، وتنبيه الساعة 11:30 مساءً لتقييم يومك حتى والتطبيق مغلق. (ثبّت الموقع من Chrome كـ Add to Home screen لأفضل نتيجة).
-        </p>
         <div className="actions-row" style={{ marginTop: 0 }}>
           {!pushState.subscribed ? (
             <button
@@ -278,10 +460,10 @@ export default function SettingsView({
         </div>
       </div>
 
-      {/* سجل الأيام المحفوظة */}
+      {/* سجل الجلسات */}
       <div className="card">
         <div className="card-head">
-          <h2>سجل التقييمات اليومية ({dailyList.length})</h2>
+          <h2>سجل الجلسات اليومية ({dailyList.length})</h2>
         </div>
         {dailyList.length === 0 ? (
           <div className="empty-box">لا توجد أيام مسجّلة حتى الآن.</div>
@@ -291,18 +473,22 @@ export default function SettingsView({
               <thead>
                 <tr>
                   <th>التاريخ</th>
-                  <th>الدرجة</th>
+                  <th>الجودة</th>
+                  <th>حركة المؤشر</th>
                   <th>ملاحظة</th>
                   <th>إجراء</th>
                 </tr>
               </thead>
               <tbody>
                 {dailyList.map(([date, log]) => {
-                  const res = computeDailyResult(log.answers, state.weights);
+                  const res = computeDailyResult(log.answers, state.weights, state.customQuestions);
                   return (
                     <tr key={date}>
                       <td className="mono">{date}</td>
-                      <td className="mono green"><strong>{res.total}</strong></td>
+                      <td className="mono"><strong>{res.total}%</strong></td>
+                      <td className={`mono ${res.expectedPct >= 0 ? 'green' : 'red'}`}>
+                        {res.expectedPct >= 0 ? `+${res.expectedPct}%` : `${res.expectedPct}%`}
+                      </td>
                       <td className="xs note-cell">{log.note || '—'}</td>
                       <td>
                         <button
