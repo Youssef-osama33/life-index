@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { SECTORS } from '../lib/constants';
+import { formatMarketIndex } from '../lib/engine';
 
 export default function Sidebar({
   open,
@@ -11,18 +12,22 @@ export default function Sidebar({
   onNavigate,
   stats,
   arbaeenDone,
+  questionsCount,
   user,
   syncStatus,
   onOpenAuth,
+  theme,
+  onToggleTheme,
 }) {
   const [sectorsOpen, setSectorsOpen] = useState(true);
 
   const navItems = [
-    { id: 'daily', label: 'التقييم اليومي', badge: '31 سؤال' },
-    { id: 'dashboard', label: 'المؤشر العام', badge: `${stats.current}` },
+    { id: 'home', label: 'الرئيسية', badge: '' },
+    { id: 'daily', label: 'التقييم اليومي', badge: `${questionsCount}` },
+    { id: 'dashboard', label: 'مؤشر البورصة', badge: formatMarketIndex(stats.marketIndex) },
     { id: 'arbaeen', label: 'تحدي أربعين', badge: `${arbaeenDone}/40` },
     { id: 'journal', label: 'اليوميات', badge: '' },
-    { id: 'settings', label: 'الإعدادات والأوزان', badge: '' },
+    { id: 'settings', label: 'الإعدادات والأسئلة', badge: '' },
   ];
 
   const handleGo = (nextView, secId = null) => {
@@ -38,17 +43,26 @@ export default function Sidebar({
           <div className="brand">
             <span className="dot" />
             <strong>LIFE-IDX</strong>
-            <span className="mono xs muted">v3</span>
+            <span className="mono xs muted">v3.1</span>
           </div>
           <button type="button" className="btn-link muted mobile-only" onClick={onClose}>
             ✕
           </button>
         </div>
 
-        <button type="button" className="sync-card" onClick={onOpenAuth}>
-          <span className="xs">☁ {user ? syncStatus : 'ربط السحابة'}</span>
-          <span className="mono xs muted">{user ? user.email.split('@')[0] : 'محلي'}</span>
-        </button>
+        <div className="side-tools-row">
+          <button type="button" className="sync-card" style={{ flex: 1 }} onClick={onOpenAuth}>
+            <span className="xs">☁ {user ? syncStatus : 'السحابة'}</span>
+          </button>
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={onToggleTheme}
+            title="تبديل الوضع المضيء / الداكن"
+          >
+            {theme === 'dark' ? '☀️' : '🌙'}
+          </button>
+        </div>
 
         <nav className="side-nav">
           {navItems.map((item) => (
@@ -88,7 +102,7 @@ export default function Sidebar({
                         <span className="sec-dot" style={{ background: sec.color }} />
                         <span>{sec.name}</span>
                       </span>
-                      <span className="mono xs muted">{secStat?.avg ?? 0}</span>
+                      <span className="mono xs muted">{secStat?.avg ?? 0}%</span>
                     </button>
                   );
                 })}
