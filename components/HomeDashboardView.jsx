@@ -1,0 +1,207 @@
+'use client';
+
+import { useMemo } from 'react';
+import { ARBAEEN_PROMPTS } from '../lib/constants';
+import { formatMarketIndex, getTodayKey } from '../lib/engine';
+
+export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigate }) {
+  const todayKey = getTodayKey();
+  const todayLogged = Boolean(state.dailyLogs?.[todayKey]);
+  const todayEntry = stats.dailySeries.find((d) => d.date === todayKey);
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour >= 5 && hour < 12
+      ? { title: 'صباح الخير ☀️', dhikr: 'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور.' }
+      : hour >= 12 && hour < 17
+      ? { title: 'نهارك منتج ⚡', dhikr: 'لا حول ولا قوة إلا بالله — ركّز على مهمة واحدة ملموسة تخرج للنور.' }
+      : { title: 'مساء الخير 🌙', dhikr: 'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير.' };
+
+  const nextArbaeenDay = useMemo(() => {
+    for (let d = 1; d <= 40; d++) {
+      if (!state.arbaeen?.[String(d)]?.done) return d;
+    }
+    return 40;
+  }, [state.arbaeen]);
+
+  const weakSector = stats.weakest;
+  const weakTasks = weakSector
+    ? (state.sectorTasks?.[weakSector.id] || []).filter((t) => !t.done)
+    : [];
+
+  // رسم ميني شارت (Sparkline) لآخر 14 جلسة
+  const sparkData = useMemo(() => {
+    const raw = stats.dailySeries.slice(-14).map((d) => d.marketIndex);
+    if (raw.length === 0) return [1000, 1000];
+    if (raw.length === 1) return [1000, raw[0]];
+    return raw;
+  }, [stats.dailySeries]);
+
+  const minS = Math.min(...sparkData);
+  const maxS = Math.max(...sparkData);
+  const spanS = maxS - minS || 1;
+  const sparkPoints = sparkData
+    .map((v, i) => {
+      const x = (i / (sparkData.length - 1)) * 220;
+      const y = 52 - ((v - minS) / spanS) * 44;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const isUp = stats.marketDelta >= 0;
+
+  return (
+    <div className="stack-lg">
+      {/* بطاقة الترحيب وحالة اليوم */}
+      <div className="card hero-card">
+        <div className="hero-top">
+          <div className="stack-sm">
+            <span className="xs muted mono">{todayKey}</span>
+            <h1 className="hero-title">{greeting.title}</h1>
+            <p className="xs muted">{greeting.dhikr}</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => onNavigate('daily')}
+          >
+            {todayLogged ? 'تعديل تقييم اليوم ✓' : 'ابدأ تقييم اليوم الآن'}
+          </button>
+        </div>
+
+        <div className={`today-strip ${todayLogged ? 'strip-ok' : 'strip-wait'}`}>
+          {todayLogged && todayEntry ? (
+            <>
+              <span>تم إغلاق جلسة اليوم بجودة <strong>{todayEntry.total}/100</strong></span>
+              <span className={`mono badge ${todayEntry.marketDelta >= 0 ? 'up' : 'down'}`}>
+                {todayEntry.marketDeltaPct >= 0 ? `+${todayEntry.marketDeltaPct}%` : `${todayEntry.marketDeltaPct}%`}
+              </span>
+            </>
+          ) : (
+            <>
+              <span>جلسة اليوم مفتوحة ولم تُقيّم بعد — موعد الإغلاق 11:30 مساءً</span>
+              <span className="xs mono muted">31+ سؤال</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* بطاقة مؤشر البورصة التراكمي */}
+      <div className="card market-hero-card">
+        <div className="market-hero-main">
+          <div className="stack-sm">
+            <span className="xs muted mono">LIFE-IDX MARKET INDEX</span>
+            <div className="market-price-row">
+              <strong className="mono market-price">{formatMarketIndex(stats.marketIndex)}</strong>
+              <span className="xs muted mono">PTS</span>
+            </div>
+            <div className="chip-row">
+              <span className={`badge mono ${isUp ? 'up' : 'down'}`}>
+                {isUp ? '▲' : '▼'} {isUp ? '+' : ''}{stats.marketDeltaPct}% ({isUp ? '+' : ''}{formatMarketIndex(stats.marketDelta)})
+              </span>
+              <span className="xs muted mono">ATH: {formatMarketIndex(stats.marketAth.value)}</span>
+            </div>
+          </div>
+
+          <div className="spark-box">
+            <svg viewBox="0 0 220 60" className="spark-svg">
+              <polyline
+                fill="none"
+                stroke={isUp ? '#22c55e' : '#ef4444'}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={sparkPoints}
+              />
+            </svg>
+            <button
+              type="button"
+              className="btn-link green"
+              onClick={() => onNavigate('dashboard')}
+            >
+              فتح شاشة السوق والتحليلات ←
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* اختصارات الخدمة السريعة */}
+      <div className="quick-grid">
+        <button type="button" className="card quick-card" onClick={() => onNavigate('daily')}>
+          <span className="quick-icon">📊</span>
+          <strong>التقييم اليومي</strong>
+          <span className="xs muted">سجّل يومك في دقيقة</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('dashboard')}>
+          <span className="quick-icon">📈</span>
+          <strong>مؤشر البورصة</strong>
+          <span className="xs muted">المنحنى والقطاعات الـ 10</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('arbaeen')}>
+          <span className="quick-icon">🔥</span>
+          <strong>تحدي أربعين</strong>
+          <span className="xs muted mono">{arbaeenDone}/40 مكتمل</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('journal')}>
+          <span className="quick-icon">✍️</span>
+          <strong>اليوميات</strong>
+          <span className="xs muted">{(state.journal || []).length} تدوينة محفوظة</span>
+        </button>
+      </div>
+
+      {/* كروت التركيز الذكية */}
+      <div className="two-col">
+        <div className="card stack-sm">
+          <div className="card-head" style={{ marginBottom: 4 }}>
+            <h2>أولوية التحسين الآن</h2>
+            {weakSector && (
+              <span className="badge down mono">{weakSector.avg}%</span>
+            )}
+          </div>
+          {weakSector ? (
+            <>
+              <p className="xs">
+                أضعف قطاع حالياً هو <strong style={{ color: weakSector.color }}>{weakSector.name}</strong>.
+              </p>
+              {weakTasks[0] && (
+                <div className="prompt-box" style={{ fontSize: '0.85rem' }}>
+                  المهمة المقترحة: {weakTasks[0].text}
+                </div>
+              )}
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => onNavigate('sector', weakSector.id)}
+                >
+                  افتح خطة القطاع
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="xs muted">سجّل أول تقييم يومي ليحدّد لك النظام أضعف قطاع يحتاج تركيزك.</p>
+          )}
+        </div>
+
+        <div className="card stack-sm">
+          <div className="card-head" style={{ marginBottom: 4 }}>
+            <h2>سؤال تحدي الأربعين — اليوم {nextArbaeenDay}</h2>
+            <span className="badge up mono">{arbaeenDone}/40</span>
+          </div>
+          <p className="xs muted">{ARBAEEN_PROMPTS[nextArbaeenDay - 1]}</p>
+          <div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => onNavigate('arbaeen')}
+            >
+              ابدأ خلوة اليوم {nextArbaeenDay}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
