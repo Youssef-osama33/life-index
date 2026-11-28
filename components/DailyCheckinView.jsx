@@ -1,29 +1,40 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { SECTORS, DAILY_QUESTIONS } from '../lib/constants';
-import { computeDailyResult, getDefaultAnswers, getTodayKey } from '../lib/engine';
+import { SECTORS } from '../lib/constants';
+import {
+  computeDailyResult,
+  getAllQuestions,
+  getDefaultAnswers,
+  getTodayKey,
+} from '../lib/engine';
 
 export default function DailyCheckinView({ state, onSaveDaily }) {
   const [dateKey, setDateKey] = useState(getTodayKey);
-  const [answers, setAnswers] = useState(getDefaultAnswers);
+  const allQuestions = useMemo(
+    () => getAllQuestions(state.customQuestions),
+    [state.customQuestions]
+  );
+
+  const [answers, setAnswers] = useState(() => getDefaultAnswers(state.customQuestions));
   const [note, setNote] = useState('');
   const [savedToast, setSavedToast] = useState('');
 
   useEffect(() => {
+    const defaults = getDefaultAnswers(state.customQuestions);
     const existing = state.dailyLogs?.[dateKey];
     if (existing) {
-      setAnswers({ ...getDefaultAnswers(), ...existing.answers });
+      setAnswers({ ...defaults, ...existing.answers });
       setNote(existing.note || '');
     } else {
-      setAnswers(getDefaultAnswers());
+      setAnswers(defaults);
       setNote('');
     }
-  }, [dateKey, state.dailyLogs]);
+  }, [dateKey, state.dailyLogs, state.customQuestions]);
 
   const live = useMemo(
-    () => computeDailyResult(answers, state.weights),
-    [answers, state.weights]
+    () => computeDailyResult(answers, state.weights, state.customQuestions),
+    [answers, state.weights, state.customQuestions]
   );
 
   const setVal = (id, val) => setAnswers((prev) => ({ ...prev, [id]: val }));
@@ -35,8 +46,9 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
       note: note.trim(),
       updatedAt: new Date().toISOString(),
     });
-    setSavedToast(`تم حفظ تقييم يوم ${dateKey} بدرجة ${live.total}/100`);
-    setTimeout(() => setSavedToast(''), 3500);
+    const sign = live.expectedPct >= 0 ? '+' : '';
+    setSavedToast(`تم حفظ يوم ${dateKey} • جودة ${live.total}% • حركة المؤشر (${sign}${live.expectedPct}%)`);
+    setTimeout(() => setSavedToast(''), 4000);
   };
 
   return (
@@ -44,15 +56,20 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
       <div className="card checkin-sticky">
         <div className="card-head" style={{ marginBottom: 8 }}>
           <div>
-            <h2>التقييم اليومي السريع (31 سؤال)</h2>
-            <span className="xs muted">قيّم يومك بالأرقام الفعلية وسيتحدّث مؤشر السنة تلقائياً</span>
+            <h2>التقييم اليومي ({allQuestions.length} سؤال)</h2>
+            <span className="xs muted">أعلى من 60% يرفع مؤشر البورصة، وأقل من 60% يخصم منه</span>
           </div>
-          <div className="live-pill mono">درجة اليوم: {live.total}</div>
+          <div className="chip-row">
+            <div className="live-pill mono">الجودة: {live.total}%</div>
+            <span className={`badge mono ${live.expectedPct >= 0 ? 'up' : 'down'}`}>
+              {live.expectedPct >= 0 ? `+${live.expectedPct}%` : `${live.expectedPct}%`}
+            </span>
+          </div>
         </div>
 
         <div className="close-toolbar">
           <div className="field-inline" style={{ marginBottom: 0 }}>
-            <label htmlFor="daily-date" className="xs muted">تاريخ اليوم:</label>
+            <label htmlFor="daily-date" className="xs muted">تاريخ الجلسة:</label>
             <input
               id="daily-date"
               type="date"
@@ -62,7 +79,7 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
             />
           </div>
           <button type="submit" className="btn btn-primary">
-            حفظ تقييم اليوم
+            إغلاق جلسة اليوم
           </button>
         </div>
         {savedToast && <div className="alert alert-ok" style={{ marginTop: 10 }}>{savedToast}</div>}
@@ -70,7 +87,7 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
 
       <div className="pillars-form-grid">
         {SECTORS.map((sec) => {
-          const qs = DAILY_QUESTIONS.filter((q) => q.sectorId === sec.id);
+          const qs = allQuestions.filter((q) => q.sectorId === sec.id);
           const secScore = live.sectorScores[sec.id];
 
           return (
@@ -87,7 +104,10 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                 return (
                   <div key={q.id} className={`q-row ${disabled ? 'q-disabled' : ''}`}>
                     <div className="q-label">
-                      <span>{q.label}</span>
+                      <span>
+                        {q.label}
+                        {q.isCustom && <span className="custom-tag">مخصص</span>}
+                      </span>
                       {q.unit && <span className="xs muted">{q.unit}</span>}
                     </div>
 
@@ -168,11 +188,11 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           type="number"
                           step={q.step || 1}
                           min="0"
-                          max={q.max}
+                          max={q.max || 100}
                           disabled={disabled}
                           value={answers[q.id] ?? 0}
                           onChange={(e) => {
-                            const n = Math.max(0, Math.min(q.max, Number(e.target.value) || 0));
+                            const n = Math.max(0, Math.min(q.max || 100, Number(e.target.value) || 0));
                             setVal(q.id, n);
                           }}
                           className="input mono step-input"
@@ -182,7 +202,7 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           className="step-btn"
                           disabled={disabled}
                           onClick={() => {
-                            const next = Math.min(q.max, Number(((Number(answers[q.id]) || 0) + (q.step || 1)).toFixed(1)));
+                            const next = Math.min(q.max || 100, Number(((Number(answers[q.id]) || 0) + (q.step || 1)).toFixed(1)));
                             setVal(q.id, next);
                           }}
                         >
@@ -200,19 +220,19 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
 
       <div className="card stack-md">
         <div className="field">
-          <label htmlFor="daily-note">ملاحظة سريعة لليوم (اختياري)</label>
+          <label htmlFor="daily-note">ملاحظة سريعة للجلسة (اختياري)</label>
           <textarea
             id="daily-note"
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="أبرز سبب لارتفاع أو هبوط يومك..."
+            placeholder="أبرز سبب لصعود أو هبوط مؤشرك اليوم..."
             className="textarea"
           />
         </div>
         <div className="actions-row" style={{ marginTop: 0 }}>
           <button type="submit" className="btn btn-primary">
-            حفظ تقييم يوم {dateKey}
+            حفظ وإغلاق جلسة {dateKey}
           </button>
           {savedToast && <span className="xs green">{savedToast}</span>}
         </div>
