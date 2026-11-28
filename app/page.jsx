@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar from '../components/Sidebar';
+import HomeDashboardView from '../components/HomeDashboardView';
 import LifeIndexView from '../components/LifeIndexView';
 import DailyCheckinView from '../components/DailyCheckinView';
 import SectorDetailView from '../components/SectorDetailView';
@@ -12,20 +13,23 @@ import AuthModal from '../components/AuthModal';
 import {
   createEmptyState,
   getSavedPin,
+  getSavedTheme,
   loadCloudState,
   loadLocalState,
   saveCloudState,
   saveLocalState,
+  setSavedTheme,
 } from '../lib/storage';
 import { isCloudEnabled, supabase } from '../lib/supabase';
-import { computeDashboardStats } from '../lib/engine';
+import { computeDashboardStats, getAllQuestions } from '../lib/engine';
 
 export default function HomePage() {
   const [state, setState] = useState(createEmptyState);
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState('daily');
+  const [view, setView] = useState('home');
   const [activeSectorId, setActiveSectorId] = useState('prayer');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState('dark');
 
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('محلي');
@@ -39,6 +43,9 @@ export default function HomePage() {
 
   useEffect(() => {
     setState(loadLocalState());
+    const savedTheme = getSavedTheme();
+    setTheme(savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
     if (getSavedPin()) setLocked(true);
     setHydrated(true);
 
@@ -89,10 +96,21 @@ export default function HomePage() {
     }
   }, [state, hydrated, user]);
 
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    setSavedTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+  };
+
   const stats = useMemo(() => computeDashboardStats(state), [state]);
   const arbaeenDone = useMemo(
     () => Object.values(state.arbaeen).filter((d) => d?.done).length,
     [state.arbaeen]
+  );
+  const questionsCount = useMemo(
+    () => getAllQuestions(state.customQuestions).length,
+    [state.customQuestions]
   );
 
   const handleNavigate = (nextView, secId = null) => {
@@ -159,9 +177,12 @@ export default function HomePage() {
         onNavigate={handleNavigate}
         stats={stats}
         arbaeenDone={arbaeenDone}
+        questionsCount={questionsCount}
         user={user}
         syncStatus={syncStatus}
         onOpenAuth={() => setAuthOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <div className="main-area">
@@ -169,16 +190,35 @@ export default function HomePage() {
           <button type="button" className="menu-btn" onClick={() => setDrawerOpen(true)}>
             ☰
           </button>
-          <div className="brand">
+          <button
+            type="button"
+            className="brand btn-link"
+            style={{ color: 'var(--text)' }}
+            onClick={() => handleNavigate('home')}
+          >
             <span className="dot" />
             <strong>LIFE-IDX</strong>
-          </div>
-          <button type="button" className="sync-pill" onClick={() => setAuthOpen(true)}>
-            {user ? `☁ ${syncStatus}` : '☁ السحابة'}
           </button>
+          <div className="chip-row" style={{ gap: 6 }}>
+            <button type="button" className="theme-btn" onClick={toggleTheme}>
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
+            <button type="button" className="sync-pill" onClick={() => setAuthOpen(true)}>
+              {user ? `☁ ${syncStatus}` : '☁ السحابة'}
+            </button>
+          </div>
         </header>
 
         <main className="main-content">
+          {view === 'home' && (
+            <HomeDashboardView
+              state={state}
+              stats={stats}
+              arbaeenDone={arbaeenDone}
+              onNavigate={handleNavigate}
+            />
+          )}
+
           {view === 'daily' && (
             <DailyCheckinView
               state={state}
@@ -244,6 +284,20 @@ export default function HomePage() {
           {view === 'settings' && (
             <SettingsView
               state={state}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onAddQuestion={(q) =>
+                setState((prev) => ({
+                  ...prev,
+                  customQuestions: [...(prev.customQuestions || []), q],
+                }))
+              }
+              onDeleteQuestion={(qId) =>
+                setState((prev) => ({
+                  ...prev,
+                  customQuestions: (prev.customQuestions || []).filter((q) => q.id !== qId),
+                }))
+              }
               onUpdateWeights={(weights) => setState((prev) => ({ ...prev, weights }))}
               onDeleteDay={(dateKey) =>
                 setState((prev) => {
