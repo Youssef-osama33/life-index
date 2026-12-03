@@ -21,13 +21,12 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
   const [savedToast, setSavedToast] = useState('');
 
   useEffect(() => {
-    const defaults = getDefaultAnswers(state.customQuestions);
     const existing = state.dailyLogs?.[dateKey];
     if (existing) {
-      setAnswers({ ...defaults, ...existing.answers });
+      setAnswers({ ...existing.answers });
       setNote(existing.note || '');
     } else {
-      setAnswers(defaults);
+      setAnswers(getDefaultAnswers(state.customQuestions));
       setNote('');
     }
   }, [dateKey, state.dailyLogs, state.customQuestions]);
@@ -101,6 +100,8 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
 
               {qs.map((q) => {
                 const disabled = q.skipWhen && answers[q.skipWhen.id] === q.skipWhen.value;
+                const val = answers[q.id];
+
                 return (
                   <div key={q.id} className={`q-row ${disabled ? 'q-disabled' : ''}`}>
                     <div className="q-label">
@@ -111,18 +112,20 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                       {q.unit && <span className="xs muted">{q.unit}</span>}
                     </div>
 
-                    {q.type === 'bool' && (
+                    {(q.type === 'bool' || q.type === 'bool_bonus') && (
                       <div className="seg-group">
                         <button
                           type="button"
-                          className={`seg-btn ${answers[q.id] === true ? 'seg-yes' : ''}`}
+                          disabled={disabled}
+                          className={`seg-btn ${val === true ? 'seg-yes' : ''}`}
                           onClick={() => setVal(q.id, true)}
                         >
                           نعم
                         </button>
                         <button
                           type="button"
-                          className={`seg-btn ${answers[q.id] === false ? 'seg-no' : ''}`}
+                          disabled={disabled}
+                          className={`seg-btn ${val === false ? 'seg-no' : ''}`}
                           onClick={() => setVal(q.id, false)}
                         >
                           لأ
@@ -134,21 +137,21 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                       <div className="seg-group">
                         <button
                           type="button"
-                          className={`seg-btn ${answers[q.id] === 'yes' ? 'seg-yes' : ''}`}
+                          className={`seg-btn ${val === 'yes' ? 'seg-yes' : ''}`}
                           onClick={() => setVal(q.id, 'yes')}
                         >
                           نعم
                         </button>
                         <button
                           type="button"
-                          className={`seg-btn ${answers[q.id] === 'no' ? 'seg-no' : ''}`}
+                          className={`seg-btn ${val === 'no' ? 'seg-no' : ''}`}
                           onClick={() => setVal(q.id, 'no')}
                         >
                           لأ
                         </button>
                         <button
                           type="button"
-                          className={`seg-btn ${answers[q.id] === 'na' ? 'seg-na' : ''}`}
+                          className={`seg-btn ${val === 'na' ? 'seg-na' : ''}`}
                           onClick={() => setVal(q.id, 'na')}
                         >
                           إجازة
@@ -162,7 +165,7 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           <button
                             key={n}
                             type="button"
-                            className={`seg-btn mono ${Number(answers[q.id]) === n ? 'seg-yes' : ''}`}
+                            className={`seg-btn mono ${Number(val) === n ? 'seg-yes' : ''}`}
                             onClick={() => setVal(q.id, n)}
                           >
                             {n}
@@ -178,7 +181,8 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           className="step-btn"
                           disabled={disabled}
                           onClick={() => {
-                            const next = Math.max(0, Number(((Number(answers[q.id]) || 0) - (q.step || 1)).toFixed(1)));
+                            const curr = val === null || val === undefined || val === '' ? 0 : Number(val);
+                            const next = Math.max(0, Number((curr - (q.step || 1)).toFixed(1)));
                             setVal(q.id, next);
                           }}
                         >
@@ -190,8 +194,13 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           min="0"
                           max={q.max || 100}
                           disabled={disabled}
-                          value={answers[q.id] ?? 0}
+                          placeholder="—"
+                          value={val === null || val === undefined ? '' : val}
                           onChange={(e) => {
+                            if (e.target.value === '') {
+                              setVal(q.id, '');
+                              return;
+                            }
                             const n = Math.max(0, Math.min(q.max || 100, Number(e.target.value) || 0));
                             setVal(q.id, n);
                           }}
@@ -202,7 +211,8 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
                           className="step-btn"
                           disabled={disabled}
                           onClick={() => {
-                            const next = Math.min(q.max || 100, Number(((Number(answers[q.id]) || 0) + (q.step || 1)).toFixed(1)));
+                            const curr = val === null || val === undefined || val === '' ? 0 : Number(val);
+                            const next = Math.min(q.max || 100, Number((curr + (q.step || 1)).toFixed(1)));
                             setVal(q.id, next);
                           }}
                         >
