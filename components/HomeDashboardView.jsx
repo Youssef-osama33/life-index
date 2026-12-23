@@ -2,12 +2,24 @@
 
 import { useMemo } from 'react';
 import { ARBAEEN_PROMPTS } from '../lib/constants';
-import { formatMarketIndex, getTodayKey } from '../lib/engine';
+import {
+  computeHifzProgress,
+  computeStreaks,
+  computeWeeklyReport,
+  formatMarketIndex,
+  getTodayKey,
+} from '../lib/engine';
 
 export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigate }) {
   const todayKey = getTodayKey();
-  const todayLogged = Boolean(state.dailyLogs?.[todayKey]);
+  const todayLog = state.dailyLogs?.[todayKey];
+  const todayLogged = Boolean(todayLog);
+  const todayIsRest = Boolean(todayLog?.isRestDay);
   const todayEntry = stats.dailySeries.find((d) => d.date === todayKey);
+
+  const streaks = useMemo(() => computeStreaks(state), [state]);
+  const weeklyReport = useMemo(() => computeWeeklyReport(state), [state]);
+  const hifz = useMemo(() => computeHifzProgress(state), [state]);
 
   const hour = new Date().getHours();
   const greeting =
@@ -68,8 +80,13 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
           </button>
         </div>
 
-        <div className={`today-strip ${todayLogged ? 'strip-ok' : 'strip-wait'}`}>
-          {todayLogged && todayEntry ? (
+        <div className={`today-strip ${todayIsRest ? 'strip-rest' : todayLogged ? 'strip-ok' : 'strip-wait'}`}>
+          {todayLogged && todayIsRest ? (
+            <>
+              <span>اليوم ده متسجل <strong>يوم راحة محايد</strong> — مؤشرك هيفضل ثابت</span>
+              <span className="mono badge neutral">🌿 راحة</span>
+            </>
+          ) : todayLogged && todayEntry ? (
             <>
               <span>تم إغلاق جلسة اليوم بجودة <strong>{todayEntry.total}/100</strong></span>
               <span className={`mono badge ${todayEntry.marketDelta >= 0 ? 'up' : 'down'}`}>
@@ -106,7 +123,7 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
             <svg viewBox="0 0 220 60" className="spark-svg">
               <polyline
                 fill="none"
-                stroke={isUp ? '#22c55e' : '#ef4444'}
+                stroke={isUp ? 'var(--accent)' : 'var(--danger)'}
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -120,6 +137,85 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
             >
               فتح شاشة السوق والتحليلات ←
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* سلاسل الإنجاز */}
+      <div className="card stack-sm">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <h2>سلاسل الإنجاز</h2>
+          <span className="xs muted">أيام الراحة محايدة ومش بتكسر السلسلة</span>
+        </div>
+        <div className="streak-grid">
+          <div className="streak-cell">
+            <span className="flame">🔥</span>
+            <span className="val mono">{streaks.qualityStreak}</span>
+            <span className="label">يوم متتالي بجودة 60%+</span>
+          </div>
+          <div className="streak-cell">
+            <span className="flame">🕌</span>
+            <span className="val mono">{streaks.fajrStreak}</span>
+            <span className="label">صلاة فجر في وقتها متتالية</span>
+          </div>
+          <div className="streak-cell">
+            <span className="flame">🏆</span>
+            <span className="val mono">{streaks.bestQualityStreak}</span>
+            <span className="label">أطول سلسلة جودة على الإطلاق</span>
+          </div>
+        </div>
+      </div>
+
+      {/* التقرير الأسبوعي التلقائي */}
+      <div className="card stack-sm">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <h2>تقرير الأسبوع</h2>
+          {weeklyReport.trend !== null && (
+            <span className={`badge mono ${weeklyReport.trend >= 0 ? 'up' : 'down'}`}>
+              {weeklyReport.trend >= 0 ? `+${weeklyReport.trend}` : weeklyReport.trend} عن الأسبوع اللي فات
+            </span>
+          )}
+        </div>
+        {weeklyReport.daysLogged > 0 ? (
+          <div className="report-grid">
+            <div className="report-cell">
+              <span className="xs muted">متوسط الجودة</span>
+              <span className="val mono">{weeklyReport.avg}%</span>
+            </div>
+            <div className="report-cell">
+              <span className="xs muted">أيام مسجّلة / راحة</span>
+              <span className="val mono">{weeklyReport.daysLogged} / {weeklyReport.restDaysThisWeek}</span>
+            </div>
+            <div className="report-cell">
+              <span className="xs muted">أقوى قطاع</span>
+              <span className="val" style={{ color: weeklyReport.best?.color }}>
+                {weeklyReport.best ? weeklyReport.best.name : '—'}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="xs muted">لسه مفيش تقييمات كفاية الأسبوع ده عشان نطلّع تقرير.</p>
+        )}
+      </div>
+
+      {/* تتبع الحفظ والقراءات */}
+      <div className="card stack-sm">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <h2>تتبع الحفظ والقراءات</h2>
+          <span className="xs muted gold">مبني من إجاباتك اليومية مباشرة</span>
+        </div>
+        <div className="report-grid">
+          <div className="report-cell">
+            <span className="xs muted">إجمالي صفحات القرآن</span>
+            <span className="val mono gold">{hifz.totalPages}</span>
+          </div>
+          <div className="report-cell">
+            <span className="xs muted">نسبة إتمام الورد</span>
+            <span className="val mono gold">{hifz.wirdCompletionPct}%</span>
+          </div>
+          <div className="report-cell">
+            <span className="xs muted">سلسلة الورد الحالية</span>
+            <span className="val mono gold">{hifz.currentWirdStreak}</span>
           </div>
         </div>
       </div>
