@@ -18,6 +18,7 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
 
   const [answers, setAnswers] = useState(() => getDefaultAnswers(state.customQuestions));
   const [note, setNote] = useState('');
+  const [isRestDay, setIsRestDay] = useState(false);
   const [savedToast, setSavedToast] = useState('');
 
   useEffect(() => {
@@ -25,9 +26,11 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
     if (existing) {
       setAnswers({ ...existing.answers });
       setNote(existing.note || '');
+      setIsRestDay(Boolean(existing.isRestDay));
     } else {
       setAnswers(getDefaultAnswers(state.customQuestions));
       setNote('');
+      setIsRestDay(false);
     }
   }, [dateKey, state.dailyLogs, state.customQuestions]);
 
@@ -43,10 +46,15 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
     onSaveDaily(dateKey, {
       answers,
       note: note.trim(),
+      isRestDay,
       updatedAt: new Date().toISOString(),
     });
-    const sign = live.expectedPct >= 0 ? '+' : '';
-    setSavedToast(`تم حفظ يوم ${dateKey} • جودة ${live.total}% • حركة المؤشر (${sign}${live.expectedPct}%)`);
+    if (isRestDay) {
+      setSavedToast(`تم حفظ يوم ${dateKey} كيوم راحة محايد — مش هيتحسب صعود ولا هبوط على مؤشرك`);
+    } else {
+      const sign = live.expectedPct >= 0 ? '+' : '';
+      setSavedToast(`تم حفظ يوم ${dateKey} • جودة ${live.total}% • حركة المؤشر (${sign}${live.expectedPct}%)`);
+    }
     setTimeout(() => setSavedToast(''), 4000);
   };
 
@@ -67,20 +75,34 @@ export default function DailyCheckinView({ state, onSaveDaily }) {
         </div>
 
         <div className="close-toolbar">
-          <div className="field-inline" style={{ marginBottom: 0 }}>
-            <label htmlFor="daily-date" className="xs muted">تاريخ الجلسة:</label>
-            <input
-              id="daily-date"
-              type="date"
-              value={dateKey}
-              onChange={(e) => setDateKey(e.target.value)}
-              className="input mono"
-            />
+          <div className="rest-toggle-row">
+            <div className="field-inline" style={{ marginBottom: 0 }}>
+              <label htmlFor="daily-date" className="xs muted">تاريخ الجلسة:</label>
+              <input
+                id="daily-date"
+                type="date"
+                value={dateKey}
+                onChange={(e) => setDateKey(e.target.value)}
+                className="input mono"
+              />
+            </div>
+            <button
+              type="button"
+              className={`rest-toggle ${isRestDay ? 'active' : ''}`}
+              onClick={() => setIsRestDay((v) => !v)}
+            >
+              🌿 {isRestDay ? 'يوم راحة' : 'علّم كيوم راحة'}
+            </button>
           </div>
           <button type="submit" className="btn btn-primary">
             إغلاق جلسة اليوم
           </button>
         </div>
+        {isRestDay && (
+          <p className="rest-note">
+            اليوم ده هيتسجل كيوم راحة محايد — مش هيتحسب صعود ولا هبوط على مؤشر البورصة، ومش هيكسر سلاسل الإنجاز بتاعتك.
+          </p>
+        )}
         {savedToast && <div className="alert alert-ok" style={{ marginTop: 10 }}>{savedToast}</div>}
       </div>
 
