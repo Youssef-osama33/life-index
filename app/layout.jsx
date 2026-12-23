@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'LIFE-IDX | مؤشر السنة وتحدي الأربعين',
+  title: 'LIFE-IDX | مؤشر السنة',
   description: 'لوحة قياس الأداء الأسبوعي لـ 15 قطاعاً وتحدي الأربعين للمراجعة الذاتية',
   manifest: '/manifest.json',
   appleWebApp: {
