@@ -26,6 +26,8 @@ export default function SettingsView({
   onAddQuestion,
   onDeleteQuestion,
   onUpdateWeights,
+  onUpdateEmergencyPlan,
+  onToggleModule,
   onDeleteDay,
   onImportState,
   onResetClean,
@@ -180,6 +182,45 @@ export default function SettingsView({
           <button type="button" className="btn btn-primary" onClick={onToggleTheme}>
             {theme === 'dark' ? '☀️ تفعيل الوضع الصباحي' : '🌙 تفعيل الوضع الليلي'}
           </button>
+        </div>
+      </div>
+
+      {/* خطة الطوارئ (قاطع الدائرة) */}
+      <div className="card stack-sm">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <h2>خطة الطوارئ</h2>
+          <span className="xs muted">بتظهر تلقائياً لو حصل هبوط حاد أو متكرر في المؤشر</span>
+        </div>
+        <textarea
+          className="textarea"
+          rows={4}
+          placeholder="مثال: نام بدري، ارجع للصلاة في وقتها، اقفل مهمة واحدة صغيرة بس، كلّم حد تثق فيه..."
+          defaultValue={state.emergencyPlan || ''}
+          onBlur={(e) => onUpdateEmergencyPlan(e.target.value)}
+        />
+      </div>
+
+      {/* تفعيل/تعطيل الموديولات */}
+      <div className="card stack-sm">
+        <div className="card-head" style={{ marginBottom: 4 }}>
+          <h2>الموديولات المفعّلة</h2>
+          <span className="xs muted">تحكّم في اللي يظهر في القائمة الجانبية والصفحة الرئيسية</span>
+        </div>
+        <div className="habits-row">
+          {[
+            { id: 'projects', label: 'متتبع المشاريع' },
+            { id: 'goals', label: 'الأهداف طويلة المدى' },
+            { id: 'library', label: 'القراءة والحفظ' },
+          ].map((m) => (
+            <label key={m.id} className="habit-check">
+              <input
+                type="checkbox"
+                checked={state.enabledModules?.[m.id] !== false}
+                onChange={() => onToggleModule(m.id)}
+              />
+              <span>{m.label}</span>
+            </label>
+          ))}
         </div>
       </div>
 
