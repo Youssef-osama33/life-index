@@ -6,7 +6,9 @@ import HomeDashboardView from '../components/HomeDashboardView';
 import LifeIndexView from '../components/LifeIndexView';
 import DailyCheckinView from '../components/DailyCheckinView';
 import SectorDetailView from '../components/SectorDetailView';
-import ArbaeenView from '../components/ArbaeenView';
+import ProjectsView from '../components/ProjectsView';
+import GoalsView from '../components/GoalsView';
+import LibraryView from '../components/LibraryView';
 import JournalView from '../components/JournalView';
 import SettingsView from '../components/SettingsView';
 import AuthModal from '../components/AuthModal';
@@ -104,10 +106,6 @@ export default function HomePage() {
   };
 
   const stats = useMemo(() => computeDashboardStats(state), [state]);
-  const arbaeenDone = useMemo(
-    () => Object.values(state.arbaeen).filter((d) => d?.done).length,
-    [state.arbaeen]
-  );
   const questionsCount = useMemo(
     () => getAllQuestions(state.customQuestions).length,
     [state.customQuestions]
@@ -176,7 +174,7 @@ export default function HomePage() {
         activeSectorId={activeSectorId}
         onNavigate={handleNavigate}
         stats={stats}
-        arbaeenDone={arbaeenDone}
+        state={state}
         questionsCount={questionsCount}
         user={user}
         syncStatus={syncStatus}
@@ -214,8 +212,24 @@ export default function HomePage() {
             <HomeDashboardView
               state={state}
               stats={stats}
-              arbaeenDone={arbaeenDone}
               onNavigate={handleNavigate}
+              onAddQuickNote={(note) =>
+                setState((prev) => ({ ...prev, quickNotes: [note, ...(prev.quickNotes || [])] }))
+              }
+              onToggleQuickNote={(id) =>
+                setState((prev) => ({
+                  ...prev,
+                  quickNotes: (prev.quickNotes || []).map((n) =>
+                    n.id === id ? { ...n, done: !n.done } : n
+                  ),
+                }))
+              }
+              onDeleteQuickNote={(id) =>
+                setState((prev) => ({
+                  ...prev,
+                  quickNotes: (prev.quickNotes || []).filter((n) => n.id !== id),
+                }))
+              }
             />
           )}
 
@@ -236,7 +250,7 @@ export default function HomePage() {
               state={state}
               onGoDaily={() => handleNavigate('daily')}
               onSelectSector={(id) => handleNavigate('sector', id)}
-              onJumpToDay37={() => handleNavigate('arbaeen')}
+              onOpenEmergencyPlan={() => handleNavigate('settings')}
             />
           )}
 
@@ -254,14 +268,50 @@ export default function HomePage() {
             />
           )}
 
-          {view === 'arbaeen' && (
-            <ArbaeenView
+          {view === 'projects' && (
+            <ProjectsView
               state={state}
-              onUpdateDay={(dayKey, entry) =>
+              onAdd={(p) => setState((prev) => ({ ...prev, projects: [p, ...(prev.projects || [])] }))}
+              onUpdate={(id, patch) =>
                 setState((prev) => ({
                   ...prev,
-                  arbaeen: { ...prev.arbaeen, [dayKey]: entry },
+                  projects: (prev.projects || []).map((p) => (p.id === id ? { ...p, ...patch } : p)),
                 }))
+              }
+              onDelete={(id) =>
+                setState((prev) => ({ ...prev, projects: (prev.projects || []).filter((p) => p.id !== id) }))
+              }
+            />
+          )}
+
+          {view === 'goals' && (
+            <GoalsView
+              state={state}
+              onAdd={(g) => setState((prev) => ({ ...prev, goals: [g, ...(prev.goals || [])] }))}
+              onUpdate={(id, patch) =>
+                setState((prev) => ({
+                  ...prev,
+                  goals: (prev.goals || []).map((g) => (g.id === id ? { ...g, ...patch } : g)),
+                }))
+              }
+              onDelete={(id) =>
+                setState((prev) => ({ ...prev, goals: (prev.goals || []).filter((g) => g.id !== id) }))
+              }
+            />
+          )}
+
+          {view === 'library' && (
+            <LibraryView
+              state={state}
+              onAdd={(l) => setState((prev) => ({ ...prev, library: [l, ...(prev.library || [])] }))}
+              onUpdate={(id, patch) =>
+                setState((prev) => ({
+                  ...prev,
+                  library: (prev.library || []).map((l) => (l.id === id ? { ...l, ...patch } : l)),
+                }))
+              }
+              onDelete={(id) =>
+                setState((prev) => ({ ...prev, library: (prev.library || []).filter((l) => l.id !== id) }))
               }
             />
           )}
@@ -299,6 +349,16 @@ export default function HomePage() {
                 }))
               }
               onUpdateWeights={(weights) => setState((prev) => ({ ...prev, weights }))}
+              onUpdateEmergencyPlan={(text) => setState((prev) => ({ ...prev, emergencyPlan: text }))}
+              onToggleModule={(moduleId) =>
+                setState((prev) => ({
+                  ...prev,
+                  enabledModules: {
+                    ...prev.enabledModules,
+                    [moduleId]: !(prev.enabledModules?.[moduleId] !== false),
+                  },
+                }))
+              }
               onDeleteDay={(dateKey) =>
                 setState((prev) => {
                   const next = { ...prev.dailyLogs };
