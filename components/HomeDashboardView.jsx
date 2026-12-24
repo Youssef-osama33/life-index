@@ -1,16 +1,26 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ARBAEEN_PROMPTS } from '../lib/constants';
+import QuickCapture from './QuickCapture';
 import {
+  computeGoalsSummary,
   computeHifzProgress,
+  computeLibrarySummary,
+  computeProjectsSummary,
   computeStreaks,
   computeWeeklyReport,
   formatMarketIndex,
   getTodayKey,
 } from '../lib/engine';
 
-export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigate }) {
+export default function HomeDashboardView({
+  state,
+  stats,
+  onNavigate,
+  onAddQuickNote,
+  onToggleQuickNote,
+  onDeleteQuickNote,
+}) {
   const todayKey = getTodayKey();
   const todayLog = state.dailyLogs?.[todayKey];
   const todayLogged = Boolean(todayLog);
@@ -20,6 +30,9 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
   const streaks = useMemo(() => computeStreaks(state), [state]);
   const weeklyReport = useMemo(() => computeWeeklyReport(state), [state]);
   const hifz = useMemo(() => computeHifzProgress(state), [state]);
+  const projectsSummary = useMemo(() => computeProjectsSummary(state), [state]);
+  const goalsSummary = useMemo(() => computeGoalsSummary(state), [state]);
+  const librarySummary = useMemo(() => computeLibrarySummary(state), [state]);
 
   const hour = new Date().getHours();
   const greeting =
@@ -28,13 +41,6 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
       : hour >= 12 && hour < 17
       ? { title: 'نهارك منتج ⚡', dhikr: 'لا حول ولا قوة إلا بالله — ركّز على مهمة واحدة ملموسة تخرج للنور.' }
       : { title: 'مساء الخير 🌙', dhikr: 'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير.' };
-
-  const nextArbaeenDay = useMemo(() => {
-    for (let d = 1; d <= 40; d++) {
-      if (!state.arbaeen?.[String(d)]?.done) return d;
-    }
-    return 40;
-  }, [state.arbaeen]);
 
   const weakSector = stats.weakest;
   const weakTasks = weakSector
@@ -63,6 +69,14 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
 
   return (
     <div className="stack-lg">
+      {/* لقطة سريعة — أول حاجة تشوفها */}
+      <QuickCapture
+        state={state}
+        onAdd={onAddQuickNote}
+        onToggle={onToggleQuickNote}
+        onDelete={onDeleteQuickNote}
+      />
+
       {/* بطاقة الترحيب وحالة اليوم */}
       <div className="card hero-card">
         <div className="hero-top">
@@ -71,11 +85,7 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
             <h1 className="hero-title">{greeting.title}</h1>
             <p className="xs muted">{greeting.dhikr}</p>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onNavigate('daily')}
-          >
+          <button type="button" className="btn btn-primary" onClick={() => onNavigate('daily')}>
             {todayLogged ? 'تعديل تقييم اليوم ✓' : 'ابدأ تقييم اليوم الآن'}
           </button>
         </div>
@@ -96,7 +106,7 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
           ) : (
             <>
               <span>جلسة اليوم مفتوحة ولم تُقيّم بعد — موعد الإغلاق 11:30 مساءً</span>
-              <span className="xs mono muted">31+ سؤال</span>
+              <span className="xs mono muted">سجّلها قبل ما تنام</span>
             </>
           )}
         </div>
@@ -130,15 +140,50 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
                 points={sparkPoints}
               />
             </svg>
-            <button
-              type="button"
-              className="btn-link green"
-              onClick={() => onNavigate('dashboard')}
-            >
+            <button type="button" className="btn-link green" onClick={() => onNavigate('dashboard')}>
               فتح شاشة السوق والتحليلات ←
             </button>
           </div>
         </div>
+      </div>
+
+      {/* اختصارات كل الموديولات */}
+      <div className="quick-grid">
+        <button type="button" className="card quick-card" onClick={() => onNavigate('daily')}>
+          <span className="quick-icon">📊</span>
+          <strong>التقييم اليومي</strong>
+          <span className="xs muted">سجّل يومك في دقيقة</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('dashboard')}>
+          <span className="quick-icon">📈</span>
+          <strong>مؤشر البورصة</strong>
+          <span className="xs muted">المنحنى والقطاعات الـ 10</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('projects')}>
+          <span className="quick-icon">🗂️</span>
+          <strong>المشاريع</strong>
+          <span className="xs muted mono">{projectsSummary.activeCount} شغّال عليهم الآن</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('goals')}>
+          <span className="quick-icon">🎯</span>
+          <strong>الأهداف</strong>
+          <span className="xs muted mono">{goalsSummary.total - goalsSummary.doneCount} هدف مفتوح</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('library')}>
+          <span className="quick-icon">📚</span>
+          <strong>القراءة والحفظ</strong>
+          <span className="xs muted mono">{librarySummary.readingCount} جاري قراءته</span>
+        </button>
+
+        <button type="button" className="card quick-card" onClick={() => onNavigate('journal')}>
+          <span className="quick-icon">✍️</span>
+          <strong>اليوميات</strong>
+          <span className="xs muted">{(state.journal || []).length} تدوينة محفوظة</span>
+        </button>
       </div>
 
       {/* سلاسل الإنجاز */}
@@ -220,41 +265,12 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
         </div>
       </div>
 
-      {/* اختصارات الخدمة السريعة */}
-      <div className="quick-grid">
-        <button type="button" className="card quick-card" onClick={() => onNavigate('daily')}>
-          <span className="quick-icon">📊</span>
-          <strong>التقييم اليومي</strong>
-          <span className="xs muted">سجّل يومك في دقيقة</span>
-        </button>
-
-        <button type="button" className="card quick-card" onClick={() => onNavigate('dashboard')}>
-          <span className="quick-icon">📈</span>
-          <strong>مؤشر البورصة</strong>
-          <span className="xs muted">المنحنى والقطاعات الـ 10</span>
-        </button>
-
-        <button type="button" className="card quick-card" onClick={() => onNavigate('arbaeen')}>
-          <span className="quick-icon">🔥</span>
-          <strong>تحدي أربعين</strong>
-          <span className="xs muted mono">{arbaeenDone}/40 مكتمل</span>
-        </button>
-
-        <button type="button" className="card quick-card" onClick={() => onNavigate('journal')}>
-          <span className="quick-icon">✍️</span>
-          <strong>اليوميات</strong>
-          <span className="xs muted">{(state.journal || []).length} تدوينة محفوظة</span>
-        </button>
-      </div>
-
       {/* كروت التركيز الذكية */}
       <div className="two-col">
         <div className="card stack-sm">
           <div className="card-head" style={{ marginBottom: 4 }}>
             <h2>أولوية التحسين الآن</h2>
-            {weakSector && (
-              <span className="badge down mono">{weakSector.avg}%</span>
-            )}
+            {weakSector && <span className="badge down mono">{weakSector.avg}%</span>}
           </div>
           {weakSector ? (
             <>
@@ -267,11 +283,7 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
                 </div>
               )}
               <div>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => onNavigate('sector', weakSector.id)}
-                >
+                <button type="button" className="btn btn-ghost" onClick={() => onNavigate('sector', weakSector.id)}>
                   افتح خطة القطاع
                 </button>
               </div>
@@ -283,19 +295,34 @@ export default function HomeDashboardView({ state, stats, arbaeenDone, onNavigat
 
         <div className="card stack-sm">
           <div className="card-head" style={{ marginBottom: 4 }}>
-            <h2>سؤال تحدي الأربعين — اليوم {nextArbaeenDay}</h2>
-            <span className="badge up mono">{arbaeenDone}/40</span>
+            <h2>أقرب هدف مستحق</h2>
+            {goalsSummary.nearest && (
+              <span className="badge mono neutral">{goalsSummary.nearest.progress}%</span>
+            )}
           </div>
-          <p className="xs muted">{ARBAEEN_PROMPTS[nextArbaeenDay - 1]}</p>
-          <div>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => onNavigate('arbaeen')}
-            >
-              ابدأ خلوة اليوم {nextArbaeenDay}
-            </button>
-          </div>
+          {goalsSummary.nearest ? (
+            <>
+              <p className="xs">
+                <strong>{goalsSummary.nearest.title}</strong>
+                {goalsSummary.nearest.targetDate && (
+                  <span className="xs muted"> — موعده {goalsSummary.nearest.targetDate}</span>
+                )}
+              </p>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${goalsSummary.nearest.progress}%`, background: 'var(--gold)' }}
+                />
+              </div>
+              <div>
+                <button type="button" className="btn btn-ghost" onClick={() => onNavigate('goals')}>
+                  افتح الأهداف
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="xs muted">لسه مفيش أهداف مسجّلة — ضيف أول هدف طويل المدى.</p>
+          )}
         </div>
       </div>
     </div>
