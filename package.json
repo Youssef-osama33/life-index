@@ -1,6 +1,7 @@
 {
   "name": "life-index",
   "version": "5.0.0",
+  "description": "Arabic-first personal operating system: a market-style compounding life index across 10 weighted sectors, plus projects, goals, reading/memorization tracking, and quick capture.",
   "private": true,
   "scripts": {
     "dev": "next dev",
