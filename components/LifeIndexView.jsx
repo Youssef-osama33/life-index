@@ -9,7 +9,7 @@ import {
   formatMarketIndex,
 } from '../lib/engine';
 
-export default function LifeIndexView({ state, onGoDaily, onSelectSector, onJumpToDay37 }) {
+export default function LifeIndexView({ state, onGoDaily, onSelectSector, onOpenEmergencyPlan }) {
   const stats = useMemo(() => computeDashboardStats(state), [state]);
   const [selectedView, setSelectedView] = useState('market');
 
@@ -28,7 +28,7 @@ export default function LifeIndexView({ state, onGoDaily, onSelectSector, onJump
           ? [{ label: 'البداية', val: BASE_MARKET_INDEX }, { label: chartSeries[0].date.slice(5), val: chartSeries[0].marketIndex }]
           : chartSeries.map((d) => ({ label: d.date.slice(5), val: d.marketIndex }));
 
-      if (base.length === 0) return { points: [], ticks: [900, 1000, 1100], color: '#22c55e' };
+      if (base.length === 0) return { points: [], ticks: [900, 1000, 1100], color: '#3dae8a' };
 
       const vals = base.map((b) => b.val);
       const rawMin = Math.min(...vals);
@@ -45,11 +45,11 @@ export default function LifeIndexView({ state, onGoDaily, onSelectSector, onJump
         val: item.val,
         label: item.label,
       }));
-      const color = base[base.length - 1].val >= base[0].val ? '#22c55e' : '#ef4444';
+      const color = base[base.length - 1].val >= base[0].val ? '#3dae8a' : '#c1583d';
       return { points, ticks, minY, span, color };
     }
 
-    const secColor = SECTORS.find((s) => s.id === selectedView)?.color || '#22c55e';
+    const secColor = SECTORS.find((s) => s.id === selectedView)?.color || '#3dae8a';
     const pts = chartSeries
       .map((item, idx) => {
         const val = item.sectorScores[selectedView];
@@ -84,12 +84,12 @@ export default function LifeIndexView({ state, onGoDaily, onSelectSector, onJump
           </div>
           {stats.circuitBreaker.planText ? (
             <div className="emergency-plan">
-              <span className="xs muted">خطة الطوارئ (اليوم 37 من تحدي أربعين):</span>
+              <span className="xs muted">خطة الطوارئ المحفوظة:</span>
               <p className="plan-text">{stats.circuitBreaker.planText}</p>
             </div>
           ) : (
-            <button type="button" className="btn btn-danger" onClick={onJumpToDay37}>
-              اكتب خطة الطوارئ الآن (اليوم 37)
+            <button type="button" className="btn btn-danger" onClick={onOpenEmergencyPlan}>
+              اكتب خطة الطوارئ الآن (من الإعدادات)
             </button>
           )}
         </div>
@@ -246,22 +246,35 @@ export default function LifeIndexView({ state, onGoDaily, onSelectSector, onJump
           <h2>القطاعات الـ 10 (اضغط لفتح خطة القطاع)</h2>
         </div>
         <div className="sectors-overview-grid">
-          {stats.sectorAverages.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="sector-mini-card"
-              onClick={() => onSelectSector(s.id)}
-            >
-              <div className="slider-top">
-                <span className="xs">{s.name}</span>
-                <strong className="mono xs" style={{ color: s.color }}>{s.avg}%</strong>
-              </div>
-              <div className="mini-bar-track">
-                <div className="mini-bar-fill" style={{ width: `${s.avg}%`, background: s.color }} />
-              </div>
-            </button>
-          ))}
+          {stats.sectorAverages.map((s) => {
+            const radius = 19;
+            const circumference = 2 * Math.PI * radius;
+            const offset = circumference - (Math.min(100, Math.max(0, s.avg)) / 100) * circumference;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className="sector-mini-card ring-card"
+                onClick={() => onSelectSector(s.id)}
+              >
+                <svg viewBox="0 0 48 48" className="ring-svg">
+                  <circle cx="24" cy="24" r={radius} className="ring-track" />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r={radius}
+                    className="ring-fill"
+                    transform="rotate(-90 24 24)"
+                    style={{ stroke: s.color, strokeDasharray: circumference, strokeDashoffset: offset }}
+                  />
+                  <text x="24" y="27" textAnchor="middle" className="ring-text mono" style={{ fill: s.color }}>
+                    {Math.round(s.avg)}
+                  </text>
+                </svg>
+                <span className="ring-label xs">{s.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
