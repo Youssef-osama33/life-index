@@ -11,7 +11,7 @@ export default function Sidebar({
   activeSectorId,
   onNavigate,
   stats,
-  arbaeenDone,
+  state,
   questionsCount,
   user,
   syncStatus,
@@ -20,15 +20,22 @@ export default function Sidebar({
   onToggleTheme,
 }) {
   const [sectorsOpen, setSectorsOpen] = useState(true);
+  const enabled = state?.enabledModules || {};
 
   const navItems = [
     { id: 'home', label: 'الرئيسية', badge: '' },
     { id: 'daily', label: 'التقييم اليومي', badge: `${questionsCount}` },
     { id: 'dashboard', label: 'مؤشر البورصة', badge: formatMarketIndex(stats.marketIndex) },
-    { id: 'arbaeen', label: 'تحدي أربعين', badge: `${arbaeenDone}/40` },
+    enabled.projects !== false && {
+      id: 'projects',
+      label: 'المشاريع',
+      badge: `${(state?.projects || []).filter((p) => p.status === 'active').length}`,
+    },
+    enabled.goals !== false && { id: 'goals', label: 'الأهداف', badge: `${(state?.goals || []).length}` },
+    enabled.library !== false && { id: 'library', label: 'القراءة والحفظ', badge: '' },
     { id: 'journal', label: 'اليوميات', badge: '' },
     { id: 'settings', label: 'الإعدادات والأسئلة', badge: '' },
-  ];
+  ].filter(Boolean);
 
   const handleGo = (nextView, secId = null) => {
     onNavigate(nextView, secId);
@@ -43,7 +50,7 @@ export default function Sidebar({
           <div className="brand">
             <span className="dot" />
             <strong>LIFE-IDX</strong>
-            <span className="mono xs muted">v3.1</span>
+            <span className="mono xs muted">v5.0</span>
           </div>
           <button type="button" className="btn-link muted mobile-only" onClick={onClose}>
             ✕
